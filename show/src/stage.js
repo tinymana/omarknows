@@ -162,7 +162,7 @@ export async function makeStage(canvas,A,outfit='fatigues'){
     const b=p.body||[0,0,0],h=p.head||[0,0,0],beat=tk*(.5+.5*w(2.6))
     const bo=spring('body',[b[0]+.008*w(1.1),b[1]+.02*w(.43),b[2]+.012*w(.7)],7);B.body.rotation.set(bo[0],bo[1],bo[2]);B.body.position.y=at.body.y+.008*w(1.9)+m*.012
     let sip=0;const sa=t-S.sip;if(sa<3.6)sip=ss(.0,.75,sa)*(1-ss(2.9,3.6,sa));const lift=ss(.75,1.5,sa)*(1-ss(2.2,2.9,sa))
-    const hd=spring('head',[h[0]+.03*w(1.7)*tk-.05*beat*tk+lift*-.16,h[1]+.05*w(.9)*tk+.05*w(.31)+lift*.08,h[2]+.035*w(1.3,2)*tk],10,.7);B.head.rotation.set(hd[0]-m*.07,hd[1],hd[2])
+    const hd=spring('head',[h[0]+.03*w(1.7)*tk-.05*beat*tk+lift*.07,h[1]+.05*w(.9)*tk+.05*w(.31)+lift*.08,h[2]+.035*w(1.3,2)*tk],10,.7);B.head.rotation.set(hd[0]-m*.07,hd[1],hd[2])
     // mouth: 0 is shut, 1 is the full Omar
     const idleGrin=(p.grin||0)*.6*(1-tk),j=spring('jaw',[lerp(-24,7,clamp(Math.max(m,idleGrin*(1-lift))))],34,.85)[0];B.jaw.quaternion.setFromAxisAngle(jawAxis,j*Math.PI/180)
     // eyes
@@ -177,13 +177,13 @@ export async function makeStage(canvas,A,outfit='fatigues'){
     if(S.mood=='flex'){const q=.05*Math.max(0,w(5.2));tR[1]+=q;tL[1]+=q;tR[0]+=q*.6;tL[0]-=q*.6}
     if(typing){tR[1]+=.035*Math.max(0,w(17));tL[1]+=.035*Math.max(0,w(17,2.4));tR[0]+=.1*w(2.3);tL[0]+=.1*w(1.9)}
     if(S.mood=='point')tL[2]+=.05*w(5)*tk
-    const grab=[MUG.x-OX-.34,2.46,1.16],sipAt=[-.02,2.96,.98];if(sip>0)for(let i=0;i<3;i++)tL[i]=lerp(lerp(tL[i],grab[i],sip),sipAt[i],lift)
+    const grab=[MUG.x-OX-.2,2.50,1.0],sipAt=[.52,3.19,.95];if(sip>0)for(let i=0;i<3;i++)tL[i]=lerp(lerp(tL[i],grab[i],sip),sipAt[i],lift)
     const aR=spring('aR',tR,sip>0?12:8.5,.76),aL=spring('aL',tL,sip>0?11:8.5,sip>0?1:.76),pR=spring('pR',p.R&&p.pR||[-.8,-1,-.35],8,.9),pL=spring('pL',p.L&&p.pL||[.8,-1,-.35],8,.9)
-    reach('R',aR,pR,p.R&&p.hR||FLAT);reach('L',aL,pL,sip>.15?[[-.15,.15,1],[1,0,.15]]:p.L&&p.hL||FLAT)
-    const cR=spring('cR',p.R?p.cR||open:[.35,.4,.45,.2],13),cL=spring('cL',sip>.3?[1.1,1.1,1.1,.5]:p.L?p.cL||open:[.35,.4,.45,.2],13)
+    reach('R',aR,pR,p.R&&p.hR||FLAT);reach('L',aL,pL,sip>.15?[[-.2,.1,1],[-1,.05,-.2]]:p.L&&p.hL||FLAT)
+    const cR=spring('cR',p.R?p.cR||open:[.35,.4,.45,.2],13),cL=spring('cL',sip>.3?[1.5,1.5,1.5,.7]:p.L?p.cL||open:[.35,.4,.45,.2],13)
     for(let i=0;i<3;i++){B['f'+i+'R'].rotation.x=cR[i]+(typing?.3*Math.max(0,w(17,i*2)):0);B['f'+i+'L'].rotation.x=cL[i]+(typing?.3*Math.max(0,w(17,i*2+1)):0)}B.thR.rotation.set(cR[3]*.6,0,-cR[3]*.5);B.thL.rotation.set(cL[3]*.6,0,cL[3]*.5)
     // the mug follows his hand once he has it
-    if(lift>0||(sa>.6&&sa<3.0)){const c=ss(.6,.8,sa)*(1-ss(2.8,3.0,sa));mug.position.set(lerp(MUG.x,aL[0]+OX+.36,c*lift),lerp(MUG.y,aL[1]-.12,lift),lerp(MUG.z,aL[2]+.2,lift));mug.rotation.set(-.5*lift,0,0)}else{mug.position.copy(MUG);mug.rotation.set(0,0,0)}
+    if(lift>0){const k=ss(0,.22,lift),tip=ss(.45,1,lift);/* his fist closes on the handle, which sits .34 to the side of the cup */mug.position.set(lerp(MUG.x,aL[0]+OX-.40,k),lerp(MUG.y,aL[1]-.21,k),lerp(MUG.z,aL[2]+.17,k));mug.rotation.set(-.5*tip,-.12*tip,0)}else{mug.position.copy(MUG);mug.rotation.set(0,0,0)}
     const by=spring('board',[S.board?4.02:9.5],4.2,.72)[0];board.position.y=by;board.rotation.z=.006*w(1.1)+(st.board.v[0])*.003
     for(const[k,mm]of glow)if(k=='Ruby'||k=='Letter lights')mm.color.copy(mm.userData.base).multiplyScalar(S.onair?1:.12)
   }

@@ -25,11 +25,11 @@ V.onready=()=>{$('spoken').hidden=false}
 // ---- talking ----
 const cap=$('cap')
 function chunks(t){const s=t.match(/[^.!?]+[.!?]+["”]?|[^.!?]+$/g)||[t],o=[];for(const x of s){const l=o.at(-1);if(l&&(l+x).length<74)o[o.length-1]+=x;else o.push(x)}return o.map(x=>x.trim())}
-const CAM={flex:['low','wide'],point:['mid','close'],shout:['mid','low'],lean:['close','close'],smug:['close','mid'],coffee:['mid','side'],sigh:['close','mid'],think:['mid','side'],shrug:['mid','wide'],count:['mid','board'],teach:['mid','board','side','mid','wide'],type:['mid']}
+const CAM={flex:['low','wide'],point:['mid','close'],shout:['mid','low'],lean:['close','close'],smug:['close','mid'],coffee:['close'],sigh:['close','mid'],think:['mid','side'],shrug:['mid','wide'],count:['mid','board'],teach:['mid','board','side','mid','wide'],type:['mid']}
 let camN=0,sinceCut=0
 function cam(m,force){const now=performance.now();if(force){st.cut(force);sinceCut=now;return}if(now-sinceCut<3800)return;const a=CAM[m]||CAM.teach;let s=a[camN++%a.length];if(s==st.S.shot)s=a[camN++%a.length];st.cut(s);sinceCut=now}
 async function line(l,o={}){ // returns false when he is cut off
-  const i=l.indexOf('|'),m=l.slice(0,i),t=l.slice(i+1);st.mood(m);cam(m,o.shot);cap.hidden=false
+  const i=l.indexOf('|'),m=l.slice(0,i),t=l.slice(i+1);st.mood(m);cam(m,m=='coffee'?'close':o.shot);cap.hidden=false
   const cs=chunks(t),cutoff=c=>{cap.textContent=c.split(' ').slice(0,Math.max(2,c.split(' ').length>>1)).join(' ')+'—';st.S.talk=false;st.S.mouth=0;return false},onmouth=v=>st.S.mouth=v
   let played=null
   if(recorded(t)){ // his own voice: one recording, captions paced to it
