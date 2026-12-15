@@ -24,8 +24,11 @@ export function fromHead(q){
   if(v!==null)return[`count|${Number(v.toFixed(6)).toLocaleString('en-US',{maximumFractionDigits:6})}. `+pick(['I did not even put the coffee down.','Next.','Show your work? I am the work.'])]
   const l=' '+words(q).join(' ')+' '
   if(/ capital /.test(l)){for(const c of O.capitals.split(',')){const[k,a]=c.split(':');if(l.includes(' '+k.toLowerCase()+' '))return[`smug|${a}. Next.`]}}
-  const W=new Set(words(q).map(w=>w.replace(/[.?]+$/,'')));let best=null,bs=0;for(const[k,a]of O.kb){const ks=k.split(' ');let s=0;for(const w of ks)if(W.has(w)||W.has(w+'s'))s+=w.length>3?1.25:1;if(s>bs){bs=s;best=a}}
-  const long=[...W].filter(w=>w.length>3).length;return best&&(bs>=2||bs>=1&&long<=2)?[best]:null
+  const key=s=>words(s).join(' ').replace(/[.?]/g,''),mb=O.mailbag.find(m=>key(m[0])==key(q));if(mb)return[mb[1]]
+  if(/^(who|what) (are|r) (you|u)\W*$/i.test(q.trim()))return[O.kb.find(k=>k[0].startsWith('name omar'))[1]]
+  const STOP=new Set('who what when where why how which are is am was were do does did you your yours i me my we it the a an of in on to for with and or can could should would be this that there at from have has had will'.split(' '))
+  const W=new Set(words(q).map(w=>w.replace(/[.?]+$/,'')).filter(w=>!STOP.has(w)));let best=null,bs=0;for(const[k,a]of O.kb){const ks=k.split(' ');let s=0;for(const w of ks)if(W.has(w)||W.has(w+'s'))s+=w.length>3?1.25:1;if(s>bs){bs=s;best=a}}
+  const long=[...W].filter(w=>w.length>3).length;return best&&(bs>=2||bs>=1&&long<=3)?[best]:null
 }
 export async function answer(q,lesson){
   const ctx=`Today's lesson, which the viewer interrupted: "${lesson.t}" (key points: ${lesson.board.join('; ')}).`,hist=log.slice(-4)
