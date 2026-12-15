@@ -40,6 +40,10 @@ Deno.serve(async (req) => {
   const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${VOICE}?output_format=mp3_44100_64`, { method: 'POST', headers: { 'xi-api-key': KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ text, model_id: MODEL }) }).catch(() => null)
   if (!r?.ok) {
     const why = r ? (await r.text()).slice(0, 400) : 'no connection'; console.error('elevenlabs', r?.status, why); await add(kind, -text.length, cap)
+    if (/voice_not_found/.test(why)) { // the key belongs to another workspace, or may not read voices: log what it can see
+      const l = await fetch('https://api.elevenlabs.io/v2/voices?page_size=100', { headers: { 'xi-api-key': KEY } }).then(async (x) => x.ok ? (await x.json()).voices.filter((v: { category: string }) => v.category !== 'premade').map((v: { voice_id: string; name: string }) => v.voice_id + ' ' + v.name).join(', ') || 'none of its own' : x.status + ' ' + (await x.text()).slice(0, 300)).catch(String)
+      console.error('voices this key sees:', l); return send({ error: 'voice not found for this key' }, 502)
+    }
     return send({ error: /quota|credit|payment/i.test(why) ? 'out of credits' : r?.status === 401 ? 'key refused' : 'voice offline' }, 502)
   }
   const mp3 = await r.arrayBuffer(), keep = fetch(`${URL_}/storage/v1/object/${path}`, { method: 'POST', headers: { ...AUTH, 'Content-Type': 'audio/mpeg', 'x-upsert': 'true', 'cache-control': 'max-age=31536000' }, body: mp3 }).then(async (u) => { if (!u.ok) console.error('keep', u.status, (await u.text()).slice(0, 200)) }).catch((e) => console.error('keep', String(e)))
