@@ -10,7 +10,8 @@ const phone=/iPhone|iPad|Android/i.test(navigator.userAgent)
 const NOISE=`float h31(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}`
 async function pack(u){
-  const r=await fetch(u);if(!r.ok)throw Error(u+' is missing');const b=new Uint8Array(await r.arrayBuffer())
+  if(window.OMAR_JSON)u=u.replace('.bin','.json') // some hosts only serve text: the same pack as base64
+  const r=await fetch(u);if(!r.ok)throw Error(u+' is missing');const b=window.OMAR_JSON?Uint8Array.from(atob((await r.json()).base64),c=>c.charCodeAt(0)):new Uint8Array(await r.arrayBuffer())
   const buf=b[0]!=31||b[1]!=139?b.buffer:await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
   const n=new DataView(buf).getUint32(0,true),H=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,n)));return[H,buf.slice(4+n)]
 }

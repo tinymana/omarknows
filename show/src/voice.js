@@ -37,8 +37,8 @@ export function say(text,{shout,onmouth,onword}){
   })
 }
 let REC={},bufs=new Map,pack=null
-// A recording is its own file, or a [start, length] slice of assets/voice/all.bin when the index says so
-const bytes=u=>Array.isArray(u)?(pack??=fetch('assets/voice/all.bin').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})).then(b=>b.slice(u[0],u[0]+u[1])):fetch(u).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})
+// A recording is its own file, or a [start, length] slice of assets/voice/all.mp3 when the index says so
+const bytes=u=>Array.isArray(u)?(pack??=fetch('assets/voice/all.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})).then(b=>b.slice(u[0],u[0]+u[1])):fetch(u).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})
 const at=f=>Array.isArray(f)?f:`assets/voice/${f}.mp3`
 export const library=fetch('assets/voice/index.json').then(r=>r.ok?r.json():{}).then(j=>{REC=j}).catch(()=>{})
 export const recorded=t=>!!REC[t]&&!!ctx
