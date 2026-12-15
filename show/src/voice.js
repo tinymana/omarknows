@@ -40,25 +40,34 @@ let REC={},bufs=new Map,pack=null
 // A recording is its own file, or a [start, length] slice of assets/voice/all.mp3 when the index says so
 const bytes=u=>Array.isArray(u)?(pack??=fetch('assets/voice/all.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})).then(b=>b.slice(u[0],u[0]+u[1])):fetch(u).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})
 const at=f=>Array.isArray(f)||f instanceof AudioBuffer?f:`assets/voice/${f}.mp3`
+const STUDIO=window.OMAR_CONFIG?.studio // finished studio recordings of the script; the copies in assets/voice are the spare
 export const library=fetch('assets/voice/index.json').then(r=>r.ok?r.json():{}).then(j=>{REC=j}).catch(()=>{})
 // On the streaming PC the voice server (voice/server.py) says brand new lines in his own voice.
 const LIVE=new Map();let srv=false;const onPC=location.port=='8006',look=()=>fetch('/health').then(r=>r.json()).then(j=>{srv=!!j.voice}).catch(()=>{srv=false}).then(()=>setTimeout(look,srv?60000:5000));if(onPC)look()
+// On the website the voice service (brain/supabase/functions/omar-voice) says the lines omar-ask signed. All of them or none, so he never changes voice halfway.
+export const signed=new Map;const SAY=window.OMAR_CONFIG?.voice;let rest=0
+async function real(t,ms){const c=new AbortController,to=setTimeout(()=>c.abort(),ms);try{const r=await fetch(SAY,{method:'POST',signal:c.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t,sig:signed.get(t)})});if(!r.ok){if(r.status==503||r.status==502||r.status==429)rest=performance.now()+6e4;throw 0}return await ctx.decodeAudioData(await r.arrayBuffer())}finally{clearTimeout(to)}}
 export async function prepare(texts){ // have every line ready before he opens his mouth
-  if(!srv||!ctx)return false
+  if(!ctx)return false
+  if(!srv&&SAY){const need=[...new Set(texts)].filter(t=>!REC[t]&&!LIVE.has(t));if(!need.length)return true;if(V.muted||performance.now()<rest||need.some(t=>!signed.has(t)))return false
+    try{const got=await Promise.all(need.map(t=>real(t,12000)));need.forEach((t,i)=>LIVE.set(t,got[i]));while(LIVE.size>60)LIVE.delete(LIVE.keys().next().value);return true}catch{return false}}
+  if(!srv)return false
   for(const t of texts){if(REC[t]||LIVE.has(t))continue;try{const r=await fetch('/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t})});if(!r.ok)throw 0;LIVE.set(t,await ctx.decodeAudioData(await r.arrayBuffer()))}catch{return false}}
   while(LIVE.size>60)LIVE.delete(LIVE.keys().next().value);return true
 }
 export const recorded=t=>(!!REC[t]||LIVE.has(t))&&!!ctx
-const load=u=>{if(u instanceof AudioBuffer)return u;if(!bufs.has(u)){bufs.set(u,bytes(u).then(b=>ctx.decodeAudioData(b)).catch(()=>{bufs.delete(u);return null}));if(bufs.size>24)bufs.delete(bufs.keys().next().value)}return bufs.get(u)}
+const load=u=>{if(u instanceof AudioBuffer)return u;if(!bufs.has(u)){const spare=()=>bytes(u).then(b=>ctx.decodeAudioData(b)),h=STUDIO&&typeof u=='string'&&/\/([0-9a-f]{12})\.mp3$/.exec(u)?.[1];bufs.set(u,(h?bytes(STUDIO+h+'.mp3').then(b=>ctx.decodeAudioData(b)).catch(spare):spare()).catch(()=>{bufs.delete(u);return null}));if(bufs.size>24)bufs.delete(bufs.keys().next().value)}return bufs.get(u)}
 export const warm=t=>{if(REC[t]&&ctx)load(at(REC[t]))}
+// Every recording plays equally loud, whichever service made it
+const LOUD=new WeakMap,loud=b=>{if(!LOUD.has(b)){const d=b.getChannelData(0);let e=0,n=0;for(let i=0;i<d.length;i+=7){const x=d[i]*d[i];if(x>1e-5){e+=x;n++}}LOUD.set(b,n?Math.min(5,.29/Math.sqrt(e/n)):1)}return LOUD.get(b)}
 // Plays a recording and reads the mouth off the sound itself. ontime gets seconds played and the length.
 export async function play(file,{onmouth,ontime}){
   let cut=false;stopNow=()=>{cut=true};const b=await load(at(file));if(!b)return null;if(cut)return false
   return new Promise(res=>{
-    const s=ctx.createBufferSource(),an=ctx.createAnalyser(),g=ctx.createGain(),d=new Float32Array(1024);g.gain.value=1.9;an.fftSize=1024;s.buffer=b;s.connect(an);s.connect(g);g.connect(out);s.start();const t0=ctx.currentTime;let raf,done=false,m=0
+    const s=ctx.createBufferSource(),an=ctx.createAnalyser(),g=ctx.createGain(),d=new Float32Array(1024),k=loud(b);g.gain.value=k;an.fftSize=1024;s.buffer=b;s.connect(an);s.connect(g);g.connect(out);s.start();const t0=ctx.currentTime;let raf,done=false,m=0
     const end=ok=>{if(done)return;done=true;cancelAnimationFrame(raf);onmouth(0);stopNow=null;if(!ok)g.gain.setTargetAtTime(0,ctx.currentTime,.015);setTimeout(()=>{try{s.stop()}catch{}},80);res(ok)}
     stopNow=()=>end(false);s.onended=()=>end(true)
-    const tick=()=>{if(done)return;raf=requestAnimationFrame(tick);an.getFloatTimeDomainData(d);let e=0;for(const x of d)e+=x*x;const r=Math.min(1,Math.max(0,(Math.sqrt(e/d.length)-.012)*6.2));m+=(r-m)*(r>m?.6:.35);onmouth(m);ontime?.(ctx.currentTime-t0,b.duration)}
+    const tick=()=>{if(done)return;raf=requestAnimationFrame(tick);an.getFloatTimeDomainData(d);let e=0;for(const x of d)e+=x*x;const r=Math.min(1,Math.max(0,(Math.sqrt(e/d.length)*k/1.9-.012)*6.2));m+=(r-m)*(r>m?.6:.35);onmouth(m);ontime?.(ctx.currentTime-t0,b.duration)}
     raf=requestAnimationFrame(tick)
   })
 }

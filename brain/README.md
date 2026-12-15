@@ -10,3 +10,12 @@ It runs as the function `omar-ask` in the **aim-tv** Supabase project (shared, s
 Limits: 500 answers and 200 stream bits a day (change with the secrets `OMAR_DAILY_CAP` and `OMAR_RIFF_CAP`), 8 questions a minute per visitor.
 
 Change his personality in `persona.txt`, run `node tools/persona.mjs`, then deploy again: `supabase functions deploy omar-ask --no-verify-jwt --project-ref mpdesdsdzgtofslbrdgy` (run in this folder).
+
+# Omar's real voice
+
+`omar-voice` says his new answers in his own ElevenLabs voice and keeps every recording (Storage bucket `omar-voice`), so the same line is only paid for once. It refuses any text Omar did not say.
+
+**Switch it on:** Supabase > aim-tv > Edge Functions > Secrets > add `OMAR_ELEVENLABS_KEY`, a restricted ElevenLabs key with Text to Speech access only.
+**Check it:** open https://mpdesdsdzgtofslbrdgy.supabase.co/functions/v1/omar-voice and look for `"key":true`.
+
+Limit: 8,000 characters of new answers a day (secret `OMAR_VOICE_CAP`). Past that, or with no credits left, he mumbles with captions and the show goes on. Keys never go in this repository: it is public.

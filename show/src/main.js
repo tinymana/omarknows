@@ -51,7 +51,7 @@ async function handle(){ // somebody interrupted
     const{q,live,canned,ready,name}=queue.shift();ding();st.S.board=0
     if(!live)bubble('you',q,'From the mailbag')
     await line(pick('cut'),{shot:'close'});$('who').textContent=name||(live?'':'From the mailbag');$('ask').textContent=q;$('asked').hidden=!!ready&&ready.some(l=>/988|crisis|emergency/i.test(l))
-    let a;if(canned)a=[canned];else if(ready)a=ready;else{const p=answer(q,C.days[day]),quick=await Promise.race([p,wait(900).then(()=>0)]);if(!quick){const b=bubble('omar','…');b.parentNode.classList.add('wait');await line(pick('thinking'),{shot:'side'});st.mood('type');a=await p;b.parentNode.remove()}else a=quick;await prepare(a.map(say_))}
+    let a;if(canned)a=[canned];else if(ready)a=ready;else{const p=answer(q,C.days[day]).then(async a=>{await prepare(a.map(say_));return a}),quick=await Promise.race([p,wait(900).then(()=>0)]);if(!quick){const b=bubble('omar','…');b.parentNode.classList.add('wait');await line(pick('thinking'),{shot:'side'});st.mood('type');a=await p;b.parentNode.remove()}else a=quick}
     bubble('omar',a.map(l=>l.slice(l.indexOf('|')+1)).join(' '));for(const[i,l]of a.entries())await line(l,{shot:i?undefined:'mid'})
     answered++;$('score').textContent=answered;$('asked').hidden=true
   }

@@ -1,4 +1,5 @@
 // Where Omar's answers come from: 1) Claude, when this page runs inside claude.ai  2) the show's own answer service (config.js)  3) what he keeps in his head
+import{signed}from'./voice.js'
 const O=window.OMAR,CFG=window.OMAR_CONFIG||{},log=[]
 let persona='',sample=null
 fetch('../brain/persona.txt').then(r=>r.ok?r.text():'').then(t=>{if(t)persona=t}).catch(()=>{})
@@ -32,7 +33,7 @@ export function fromHead(q){ // .sure says whether the match is good enough to u
   const long=[...W].filter(w=>w.length>3).length;const ok=best&&(bs>=2||bs>=1&&long<=3);fromHead.sure=bs>=2.4;return ok?[best]:null
 }
 const SKIP=/\[skip\]/i,ctxOf=lesson=>`Today's lesson: "${lesson.t}" (key points: ${lesson.board.join('; ')}).`
-async function post(body,ms=14000){const c=new AbortController,to=setTimeout(()=>c.abort(),ms);try{const r=await fetch(CFG.api,{method:'POST',signal:c.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return r.ok?(await r.json()).text:null}catch{return null}finally{clearTimeout(to)}}
+async function post(body,ms=14000){const c=new AbortController,to=setTimeout(()=>c.abort(),ms);try{const r=await fetch(CFG.api,{method:'POST',signal:c.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)return null;const j=await r.json();for(const k in j.say||{})signed.set(k,j.say[k]);while(signed.size>200)signed.delete(signed.keys().next().value);return j.text}catch{return null}finally{clearTimeout(to)}}
 // New stream material between lessons. Empty when the brain is off.
 export const riff=async lesson=>CFG.api?parse(await post({kind:'riff',lesson:ctxOf(lesson)},20000),12):[]
 // Returns spoken lines, or null when the message is not worth answering (stream only). crowd: many different people are asking, so no chat history.
