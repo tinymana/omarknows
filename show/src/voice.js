@@ -36,14 +36,17 @@ export function say(text,{shout,onmouth,onword}){
     raf=requestAnimationFrame(tick)
   })
 }
-let REC={},bufs=new Map
+let REC={},bufs=new Map,pack=null
+// A recording is its own file, or a [start, length] slice of assets/voice/all.bin when the index says so
+const bytes=u=>Array.isArray(u)?(pack??=fetch('assets/voice/all.bin').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})).then(b=>b.slice(u[0],u[0]+u[1])):fetch(u).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})
+const at=f=>Array.isArray(f)?f:`assets/voice/${f}.mp3`
 export const library=fetch('assets/voice/index.json').then(r=>r.ok?r.json():{}).then(j=>{REC=j}).catch(()=>{})
 export const recorded=t=>!!REC[t]&&!!ctx
-const load=u=>{if(!bufs.has(u)){bufs.set(u,fetch(u).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>ctx.decodeAudioData(b)).catch(()=>{bufs.delete(u);return null}));if(bufs.size>24)bufs.delete(bufs.keys().next().value)}return bufs.get(u)}
-export const warm=t=>{if(recorded(t))load(`assets/voice/${REC[t]}.mp3`)}
+const load=u=>{if(!bufs.has(u)){bufs.set(u,bytes(u).then(b=>ctx.decodeAudioData(b)).catch(()=>{bufs.delete(u);return null}));if(bufs.size>24)bufs.delete(bufs.keys().next().value)}return bufs.get(u)}
+export const warm=t=>{if(recorded(t))load(at(REC[t]))}
 // Plays a recording and reads the mouth off the sound itself. ontime gets seconds played and the length.
 export async function play(file,{onmouth,ontime}){
-  let cut=false;stopNow=()=>{cut=true};const b=await load(`assets/voice/${file}.mp3`);if(!b)return null;if(cut)return false
+  let cut=false;stopNow=()=>{cut=true};const b=await load(at(file));if(!b)return null;if(cut)return false
   return new Promise(res=>{
     const s=ctx.createBufferSource(),an=ctx.createAnalyser(),g=ctx.createGain(),d=new Float32Array(1024);g.gain.value=1.9;an.fftSize=1024;s.buffer=b;s.connect(an);s.connect(g);g.connect(out);s.start();const t0=ctx.currentTime;let raf,done=false,m=0
     const end=ok=>{if(done)return;done=true;cancelAnimationFrame(raf);onmouth(0);stopNow=null;if(!ok)g.gain.setTargetAtTime(0,ctx.currentTime,.015);setTimeout(()=>{try{s.stop()}catch{}},80);res(ok)}

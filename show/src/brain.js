@@ -1,7 +1,7 @@
 // Where Omar's answers come from: 1) Claude, when this page runs inside claude.ai  2) the show's own answer service (config.js)  3) what he keeps in his head
 const O=window.OMAR,CFG=window.OMAR_CONFIG||{},log=[]
 let persona='',sample=null
-fetch('../brain/persona.txt').then(r=>r.ok?r.text():'').then(t=>persona=t).catch(()=>{})
+fetch('../brain/persona.txt').then(r=>r.ok?r.text():'').then(t=>{if(t)persona=t}).catch(()=>{})
 if(window.OMAR_PERSONA)persona=window.OMAR_PERSONA
 try{window.claude?.use?.('sample').then(s=>{sample=s}).catch(()=>{})}catch{}
 export const MOODS=['teach','smug','flex','point','coffee','think','shout','shrug','count','lean','sigh']
