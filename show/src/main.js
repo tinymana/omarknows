@@ -1,10 +1,12 @@
 // The show: teach, get interrupted, answer, flex, get back to teaching. Forever.
 import{makeStage}from'./stage.js'
-import{answer,online,fromHead}from'./brain.js'
-import{V,say,play,recorded,file,warm,library,plan,hush,unlock,mute,ding}from'./voice.js'
+import{answer,online,fromHead,riff}from'./brain.js'
+import{V,say,play,recorded,file,warm,library,plan,hush,unlock,mute,ding,prepare,running}from'./voice.js'
 const $=i=>document.getElementById(i),C=window.COURSE,O=window.OMAR,wait=ms=>new Promise(r=>setTimeout(r,ms))
 const bag={},pick=(k,a=O[k])=>{let b=bag[k];if(!b||!b.length){b=bag[k]=a.slice().sort(()=>Math.random()-.5)}return b.pop()}
 const today=()=>{const pt=new Date(new Date().toLocaleString('en-US',{timeZone:'America/Los_Angeles'})),s=new Date(C.starts+'T00:00:00');return Math.max(0,Math.floor((pt-s)/864e5))%C.days.length}
+const P_=new URLSearchParams(location.search),TV=P_.has('stream'),GAP=(+P_.get('gap')||420)*1e3,say_=l=>l.slice(l.indexOf('|')+1) // ?stream: the 24/7 broadcast view
+if(TV)document.body.classList.add('tv')
 let st=null,day=+(/day=(\d+)/.exec(location.hash)||[])[1]-1,started=false,queue=[],jump=null,answered=0,lastAsk=0,busy=false
 if(!(day>=0&&day<C.days.length))day=today()
 const wk=d=>C.weeks[d/7|0]
@@ -46,10 +48,10 @@ async function intro(){
 async function handle(){ // somebody interrupted
   busy=true
   while(queue.length&&jump===null){
-    const{q,live,canned}=queue.shift();ding();st.S.board=0
+    const{q,live,canned,ready,name}=queue.shift();ding();st.S.board=0
     if(!live)bubble('you',q,'From the mailbag')
-    await line(pick('cut'),{shot:'close'});$('ask').textContent=q;$('asked').hidden=false
-    let a;if(canned)a=[canned];else{const p=answer(q,C.days[day]),quick=await Promise.race([p,wait(900).then(()=>0)]);if(!quick){const b=bubble('omar','…');b.parentNode.classList.add('wait');await line(pick('thinking'),{shot:'side'});st.mood('type');a=await p;b.parentNode.remove()}else a=quick}
+    await line(pick('cut'),{shot:'close'});$('who').textContent=name||(live?'':'From the mailbag');$('ask').textContent=q;$('asked').hidden=!!ready&&ready.some(l=>/988|crisis|emergency/i.test(l))
+    let a;if(canned)a=[canned];else if(ready)a=ready;else{const p=answer(q,C.days[day]),quick=await Promise.race([p,wait(900).then(()=>0)]);if(!quick){const b=bubble('omar','…');b.parentNode.classList.add('wait');await line(pick('thinking'),{shot:'side'});st.mood('type');a=await p;b.parentNode.remove()}else a=quick;await prepare(a.map(say_))}
     bubble('omar',a.map(l=>l.slice(l.indexOf('|')+1)).join(' '));for(const[i,l]of a.entries())await line(l,{shot:i?undefined:'mid'})
     answered++;$('score').textContent=answered;$('asked').hidden=true
   }
@@ -68,8 +70,20 @@ async function lesson(){
   }
   st.S.board=0;if(!await teach(pick('hw'),{shot:'mid'}))return;if(!await teach('point|'+d.hw))return;if(!await teach(pick('next'),{shot:'low'}))return;await wait(900)
 }
-async function run(){for(;;){await lesson();if(jump!==null){day=jump;jump=null}else day=(day+1)%C.days.length}}
-function start(){if(started||!st)return;started=true;unlock();$('start').hidden=true;$('live').hidden=false;lastAsk=performance.now()-40000;document.body.classList.add('on');(queue.length||jump!==null?Promise.resolve():intro()).then(run)}
+// ---- the stream: questions come from YouTube chat through the voice server, and new material keeps the day from repeating ----
+let after=0,working=false,lastRiff=performance.now(),fresh=null
+async function chat(){
+  if(working||queue.length>3)return;working=true
+  try{const r=await fetch('/chat?after='+after);if(r.ok)for(const m of(await r.json()).items){after=m.id;const a=await answer(m.text,C.days[day],true);if(!a)continue;await prepare(a.map(say_));queue.push({q:m.text,name:m.name,ready:a});lastAsk=performance.now();if(!busy)hush();break}}catch{}
+  working=false
+}
+async function interlude(){
+  if(!TV||performance.now()-lastRiff<GAP)return;const l=await(fresh||riff(C.days[day]));fresh=null;lastRiff=performance.now();if(!l.length||!await prepare(l.map(say_)))return
+  st.S.board=0;for(const x of l)if(!await teach(x))return;await wait(600)
+}
+if(TV)setInterval(()=>{if(!started)return;chat();if(!fresh&&performance.now()-lastRiff>GAP*.8)fresh=riff(C.days[day]).then(async l=>{await prepare(l.map(say_));return l}).catch(()=>[])},3000)
+async function run(){for(;;){await lesson();await interlude();if(jump!==null){day=jump;jump=null}else day=(day+1)%C.days.length}}
+function start(){if(started||!st)return;started=true;unlock();$('start').hidden=true;$('live').hidden=false;lastAsk=performance.now()-40000;document.body.classList.add('on');(queue.length||jump!==null?Promise.resolve():intro()).then(run).catch(e=>{console.error(e);if(TV)setTimeout(()=>location.reload(),8000)})}
 $('start').onclick=start
 let last=performance.now()
 function loop(n){requestAnimationFrame(loop);const dt=(n-last)/1000;last=n;if(!document.hidden)st.step(Math.min(dt,.1))}
@@ -78,6 +92,7 @@ async function boot(){
     st=await makeStage($('c'),'assets/',C.outfit||'fatigues');window.OMAR_STAGE=st;st.mood('smug');st.quick();$('load').hidden=true;$('start').hidden=false
     if(window.CAP){st.step(.016);window.READY=1;return}
     requestAnimationFrame(loop)
+    if(TV){unlock();await wait(400);if(running())start()} // OBS lets sound start by itself; in Chrome click Take a seat once
     const q=new URLSearchParams(location.search).get('q');if(q)$('q').value=q.slice(0,240)
   }catch(e){console.error(e);$('load').textContent='The studio could not load on this device. The chat still works: ask Omar below.';$('form').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim();if(!q)return;$('q').value='';bubble('you',q);const a=await answer(q,C.days[day]);bubble('omar',a.map(l=>l.slice(l.indexOf('|')+1)).join(' '))}}
 }

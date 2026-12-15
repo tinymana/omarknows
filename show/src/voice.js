@@ -39,11 +39,18 @@ export function say(text,{shout,onmouth,onword}){
 let REC={},bufs=new Map,pack=null
 // A recording is its own file, or a [start, length] slice of assets/voice/all.mp3 when the index says so
 const bytes=u=>Array.isArray(u)?(pack??=fetch('assets/voice/all.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})).then(b=>b.slice(u[0],u[0]+u[1])):fetch(u).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})
-const at=f=>Array.isArray(f)?f:`assets/voice/${f}.mp3`
+const at=f=>Array.isArray(f)||f instanceof AudioBuffer?f:`assets/voice/${f}.mp3`
 export const library=fetch('assets/voice/index.json').then(r=>r.ok?r.json():{}).then(j=>{REC=j}).catch(()=>{})
-export const recorded=t=>!!REC[t]&&!!ctx
-const load=u=>{if(!bufs.has(u)){bufs.set(u,bytes(u).then(b=>ctx.decodeAudioData(b)).catch(()=>{bufs.delete(u);return null}));if(bufs.size>24)bufs.delete(bufs.keys().next().value)}return bufs.get(u)}
-export const warm=t=>{if(recorded(t))load(at(REC[t]))}
+// On the streaming PC the voice server (voice/server.py) says brand new lines in his own voice.
+const LIVE=new Map();let srv=false;const onPC=location.port=='8006',look=()=>fetch('/health').then(r=>r.json()).then(j=>{srv=!!j.voice}).catch(()=>{srv=false}).then(()=>setTimeout(look,srv?60000:5000));if(onPC)look()
+export async function prepare(texts){ // have every line ready before he opens his mouth
+  if(!srv||!ctx)return false
+  for(const t of texts){if(REC[t]||LIVE.has(t))continue;try{const r=await fetch('/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t})});if(!r.ok)throw 0;LIVE.set(t,await ctx.decodeAudioData(await r.arrayBuffer()))}catch{return false}}
+  while(LIVE.size>60)LIVE.delete(LIVE.keys().next().value);return true
+}
+export const recorded=t=>(!!REC[t]||LIVE.has(t))&&!!ctx
+const load=u=>{if(u instanceof AudioBuffer)return u;if(!bufs.has(u)){bufs.set(u,bytes(u).then(b=>ctx.decodeAudioData(b)).catch(()=>{bufs.delete(u);return null}));if(bufs.size>24)bufs.delete(bufs.keys().next().value)}return bufs.get(u)}
+export const warm=t=>{if(REC[t]&&ctx)load(at(REC[t]))}
 // Plays a recording and reads the mouth off the sound itself. ontime gets seconds played and the length.
 export async function play(file,{onmouth,ontime}){
   let cut=false;stopNow=()=>{cut=true};const b=await load(at(file));if(!b)return null;if(cut)return false
@@ -55,6 +62,7 @@ export async function play(file,{onmouth,ontime}){
     raf=requestAnimationFrame(tick)
   })
 }
-export const file=t=>REC[t]
+export const file=t=>REC[t]||LIVE.get(t)
+export const running=()=>ctx?.state=='running'
 export const hush=()=>stopNow?.()
 export function ding(){if(!ctx||V.muted)return;const t=ctx.currentTime;[880,1320].forEach((f,i)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;g.gain.setValueAtTime(0,t+i*.09);g.gain.linearRampToValueAtTime(.16,t+i*.09+.01);g.gain.exponentialRampToValueAtTime(.001,t+i*.09+.5);o.connect(g);g.connect(out);o.start(t+i*.09);o.stop(t+i*.09+.55)})}

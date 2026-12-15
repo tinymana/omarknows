@@ -1,3 +1,2 @@
-// Omar's answer service. Leave api empty and he only knows the course, capitals, arithmetic and a few favorites.
-// See brain/README.md to switch on the full know-it-all.
-window.OMAR_CONFIG = { api: '', key: '' }
+// Omar's answer service (brain/README.md). Empty means he only uses what is in course.js and omar.js.
+window.OMAR_CONFIG = { api: 'https://mpdesdsdzgtofslbrdgy.supabase.co/functions/v1/omar-ask' }

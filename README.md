@@ -11,6 +11,7 @@ Omar is a puppet who knows everything and would like you to notice. He teaches o
 | `show/config.js` | Where the AI brain lives. Empty means it is off |
 | `show/assets/outfits/` | Omar's wardrobe: `fatigues`, `suit` |
 | `show/assets/voice/` | His recorded lines |
+| `voice/` | The 24/7 YouTube stream server for the PC ([steps](voice/README.md)) |
 | `brain/` | His personality (`persona.txt`) and the answer service |
 | `tools/` | Exporters from Blender and the build scripts |
 

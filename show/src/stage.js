@@ -44,17 +44,17 @@ const DESK={R:[-.44,2.44,1.02],L:[.44,2.44,1.02]}
 const open=[.15,.2,.25,.1],fist=[1.75,1.75,1.75,.9],one=[.02,1.8,1.8,1.0],P={
   rest :{head:[.02,0,0],lid:.16},
   teach:{L:[1.02,2.94,.74],cL:open,hL:[[.25,.9,.35],[0,-.35,.9]],head:[0,.05,.03],brow:[.35,.2],lid:.08},
-  smug :{head:[-.07,-.12,.10],body:[-.05,0,.02],lid:.46,brow:[.1,.9],bt:[.16,-.05],gaze:[.1,0]},
+  smug :{head:[-.07,-.12,.10],body:[-.05,0,.02],lid:.40,brow:[.1,.9],bt:[.16,-.05],gaze:[.1,0]},
   flex :{R:[-1.2,3.22,.14],L:[1.2,3.22,.14],pR:[-1,-.25,-.1],pL:[1,-.25,-.1],cR:fist,cL:fist,hR:[[.35,.93,.1],[.93,-.3,.2]],hL:[[-.35,.93,.1],[-.93,-.3,.2]],head:[-.06,0,.07],body:[-.04,0,0],lid:.2,brow:[-.1,.9],bt:[.2,-.1],grin:.5},
   point:{L:[.86,2.94,.88],cL:one,hL:[[-.3,.3,.9],[-.1,-.95,.3]],pL:[.7,-1,-.1],head:[.03,.06,-.06],body:[.06,0,0],lid:.1,brow:[-.15,.55],bt:[.18,.05]},
-  coffee:{head:[-.02,.12,-.03],lid:.4,brow:[.5,.5],gaze:[.1,.1]},
+  coffee:{head:[-.02,.12,-.03],lid:.35,brow:[.5,.5],gaze:[.1,.1]},
   type :{head:[.14,0,.02],lid:.25,gaze:[0,-.5],brow:[.1,.3]},
   think:{R:[-.40,2.78,.98],cR:[.3,1.5,1.6,.6],hR:[[.35,.93,.0],[.5,-.2,-.85]],pR:[-1,-.8,.2],head:[-.08,-.16,.12],lid:.2,gaze:[.5,.6],brow:[.8,.2]},
   shout:{R:[-1.18,3.06,.6],L:[1.18,3.06,.6],cR:open,cL:open,hR:[[-.3,.93,.2],[.1,-.2,1]],hL:[[.3,.93,.2],[-.1,-.2,1]],head:[-.04,0,0],body:[.09,0,0],lid:0,brow:[1.1,1.1],bt:[.1,.1]},
   shrug:{R:[-1.16,2.74,.66],L:[1.16,2.74,.66],cR:open,cL:open,hR:[[-.75,.25,.6],[.25,.95,0]],hL:[[.75,.25,.6],[-.25,.95,0]],pR:[-.5,-1,-.4],pL:[.5,-1,-.4],head:[0,.1,-.15],lid:.3,brow:[.9,.9],bt:[-.14,-.14]},
   count:{L:[1.04,3.02,.5],cL:one,hL:[[-.05,1,.1],[.1,-.1,1]],head:[0,.08,.02],lid:.12,brow:[.4,.3]},
   lean :{R:[-.5,2.44,1.06],L:[.5,2.44,1.06],head:[-.02,0,-.05],body:[.17,0,0],lid:.27,brow:[-.1,.45],bt:[.12,0]},
-  sigh :{head:[-.14,-.10,.06],body:[-.06,0,0],lid:.42,gaze:[.15,.95],brow:[.5,.5],bt:[-.12,-.12]}
+  sigh :{head:[-.14,-.10,.06],body:[-.06,0,0],lid:.36,gaze:[.15,.95],brow:[.5,.5],bt:[-.12,-.12]}
 }
 // ---- cameras: where it stands, what it looks at, how much has to fit (height, width) ----
 const SHOTS={
@@ -117,7 +117,10 @@ export async function makeStage(canvas,A,outfit='fatigues'){
     const o=new THREE.SkinnedMesh(geo(e,D),m);o.bind(skel,I4);o.frustumCulled=false;o.castShadow=k!='fur';o.receiveShadow=true;if(k=='fur'&&phone)o.geometry.setDrawRange(0,o.geometry.index.count/2/3*3|0);omar.add(o)
   }
   const lidM=felt(new THREE.MeshStandardMaterial({color:new THREE.Color(skin[0]*.82,skin[1]*.72,skin[2]*.62),roughness:.8,side:THREE.DoubleSide}),46,.7,.4),lids={}
-  for(const k of['L','R']){const r=H.eyes[k].r,g=new THREE.Group(),s=new THREE.Mesh(new THREE.SphereGeometry(1,40,20,0,Math.PI*2,0,Math.PI/2),lidM),w=new THREE.Group();g.position.copy(at['eye'+k]).sub(at.head);w.scale.set(r[0]*1.07,r[1]*1.07,r[2]*1.13);s.castShadow=true;s.receiveShadow=true;w.add(s);g.add(w);B.head.add(g);lids[k]=s}
+  // a thick felt half-shell with a rounded lip, standing proud of the pupils
+  const prof=[];for(let i=0;i<=20;i++){const a=i/20*Math.PI/2;prof.push(new THREE.Vector2(Math.sin(a),Math.cos(a)))}for(let i=1;i<=8;i++){const a=i/8*Math.PI;prof.push(new THREE.Vector2(.95+.05*Math.cos(a),-.05*Math.sin(a)))}for(let i=6;i>=0;i--){const a=i/6*Math.PI/2;prof.push(new THREE.Vector2(.9*Math.sin(a),.9*Math.cos(a)))}
+  const lidG=new THREE.LatheGeometry(prof.reverse(),48)
+  for(const k of['L','R']){const r=H.eyes[k].r,g=new THREE.Group(),s=new THREE.Mesh(lidG,lidM),w=new THREE.Group();g.position.copy(at['eye'+k]).sub(at.head);w.scale.set(r[0]*1.13,r[1]*1.12,r[2]*1.34);s.castShadow=true;s.receiveShadow=true;w.add(s);g.add(w);B.head.add(g);lids[k]=s}
   // ---- lights on him, matched to the softboxes in the Blender file ----
   const spot=(c,i,p,t,a,sh)=>{const l=new THREE.SpotLight(new THREE.Color(...c),i,0,a,.8,2);l.position.set(...p);l.target.position.set(...t);scene.add(l,l.target);if(sh){l.castShadow=true;l.shadow.mapSize.set(2048,2048);l.shadow.camera.near=3;l.shadow.camera.far=13;l.shadow.radius=6;l.shadow.bias=-.0007;l.shadow.normalBias=.02}return l}
   spot([1,.77,.57],150,[-2.2,6.7,5],[OX,3.2,.3],.5,true);spot([.55,.78,1],80,[4,4.86,3],[OX,3.4,0],.6);spot([1,.55,.21],170,[2,6.1,-1.86],[OX,3.9,0],.8);spot([.27,.79,1],46,[-3.6,6.4,-1.6],[OX,3.6,0],.6)

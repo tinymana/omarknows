@@ -1,0 +1,10 @@
+# OMAR KNOWS stream settings. Save the file and the server picks up changes within a minute or so.
+
+# Your YouTube API key (Google Cloud console > YouTube Data API v3 > Credentials > API key)
+YOUTUBE_KEY=
+
+# The link to the live video, for example https://www.youtube.com/watch?v=XXXXXXXXXXX
+YOUTUBE_LINK=
+
+# How often to check the chat. 45 seconds fits the free quota around the clock.
+CHAT_SECONDS=45

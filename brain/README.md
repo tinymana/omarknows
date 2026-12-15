@@ -1,11 +1,12 @@
 # Omar's brain
 
-Without this, Omar answers from the course, 170 capitals, arithmetic and about 50 topics. With it, he answers anything.
+With it, Omar answers anything. Without it, he still has the course, 170 capitals, arithmetic and about 60 topics.
 
-1. Pick a Supabase project and link it: `supabase link --project-ref YOUR_REF` (run in this folder).
-2. `supabase db push` creates the daily counter.
-3. In the Supabase dashboard, under **Edge Functions > Secrets**, add `ANTHROPIC_API_KEY`. `OMAR_DAILY_CAP` is optional (1500 answers a day).
-4. `supabase functions deploy ask --no-verify-jwt`
-5. Put the function's address in `show/config.js` as `api`.
+It runs as the function `omar-ask` in the **aim-tv** Supabase project (shared, so it costs nothing extra). It only uses one small table, `omar_usage`.
 
-Limits: 8 questions a minute per visitor, a daily cap, and only Omar's own site may call it. Change his personality in `persona.txt`, then run `node tools/persona.mjs` and deploy again.
+**Switch it on:** Supabase > aim-tv > Edge Functions > Secrets > add `OMAR_ANTHROPIC_KEY` with a key from platform.claude.com.
+**Check it:** open https://mpdesdsdzgtofslbrdgy.supabase.co/functions/v1/omar-ask and look for `"key":true`.
+
+Limits: 500 answers and 200 stream bits a day (change with the secrets `OMAR_DAILY_CAP` and `OMAR_RIFF_CAP`), 8 questions a minute per visitor.
+
+Change his personality in `persona.txt`, run `node tools/persona.mjs`, then deploy again: `supabase functions deploy omar-ask --no-verify-jwt --project-ref mpdesdsdzgtofslbrdgy` (run in this folder).
