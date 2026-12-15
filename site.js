@@ -1,0 +1,7 @@
+const C=window.COURSE,O=window.OMAR,el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+const pt=new Date(new Date().toLocaleString('en-US',{timeZone:'America/Los_Angeles'})),n=Math.max(0,Math.floor((pt-new Date(C.starts+'T00:00:00'))/864e5)),now=n%C.days.length
+document.getElementById('ct').textContent=C.full;document.getElementById('cs').textContent=`Today is day ${now+1}. Missed one? Start anywhere. Omar does not mind repeating himself. He enjoys the sound.`
+C.weeks.forEach((w,i)=>{const d=el('div','wk'),h=el('h3');h.append(el('small','',`Week ${i+1}: ${w.level}`),w.name);const o=el('ol');for(let k=i*7;k<i*7+7;k++){const l=el('li'),a=el('a');a.href='show/#day='+(k+1);a.append(el('b','',k+1),el('span','',C.days[k].t));if(k==now)a.setAttribute('aria-current','date');l.append(a);o.append(l)}d.append(h,o);document.getElementById('weeks').append(d)})
+for(const i of[1,3,9,4,7,10]){const[q,a]=O.mailbag[i],d=el('div');d.append(el('p','q',q),el('p','a',a.slice(a.indexOf('|')+1)));document.getElementById('qs').append(d)}
+const v=document.querySelector('video'),b=document.getElementById('snd');b.onclick=()=>{if(v.muted){v.muted=false;v.loop=false;v.currentTime=0;v.play();b.textContent='Quiet, please'}else{v.muted=true;v.loop=true;v.play();b.textContent='Hear him'}};v.onended=()=>{v.muted=true;v.loop=true;v.play();b.textContent='Hear him again'}
+if(matchMedia('(prefers-reduced-motion:reduce)').matches){v.autoplay=false;v.pause()}
