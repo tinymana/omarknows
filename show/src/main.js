@@ -19,7 +19,10 @@ function ask(q){q=q.replace(/\s+/g,' ').trim().slice(0,240);if(!q)return;if(queu
 $('form').onsubmit=e=>{e.preventDefault();ask($('q').value);$('q').value=''}
 $('chips').onclick=e=>{const b=e.target.closest('button');if(b)ask(b.textContent)}
 $('pickday').onchange=e=>{jump=+e.target.value;queue.length=0;if(!started)start();else hush()}
-$('mute').onclick=()=>{unlock();mute(!V.muted);$('mute').setAttribute('aria-pressed',V.muted);$('mute').textContent=V.muted?'Sound off':'Sound on'}
+const soundLabel=()=>{const lost=started&&!V.muted&&!running();$('mute').setAttribute('aria-pressed',V.muted);$('mute').textContent=V.muted?'Sound off':lost?'Tap for sound':'Sound on';return lost}
+$('mute').onpointerdown=()=>{$('mute').lost=soundLabel()} // the tap itself brings the sound back, so it must not also switch it off
+$('mute').onclick=()=>{const lost=$('mute').lost;$('mute').lost=false;if(!lost)mute(!V.muted);unlock();soundLabel()}
+V.onstate=()=>setTimeout(soundLabel,300);setInterval(soundLabel,1000)
 $('spoken').onclick=()=>{V.mode=V.mode=='claude'?'mumble':'claude';$('spoken').textContent=V.mode=='claude'?'Stand-in voice':'Puppet mumble'}
 V.onready=()=>{$('spoken').hidden=false}
 // ---- talking ----

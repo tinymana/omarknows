@@ -1,11 +1,29 @@
 // How Omar sounds. Every scripted line is a recording in his own voice (assets/voice, listed in index.json).
 // Brand new answers use puppet mumble with captions; inside claude.ai a spoken stand-in can be switched on for those.
 let ctx=null,out=null,tts=null,stopNow=null
-export const V={mode:'mumble',muted:false,onready:null}
+export const V={mode:'mumble',muted:false,onready:null,onstate:null}
 try{window.claude?.use?.('tts').then(t=>{if(t){tts=t;V.onready?.()}}).catch(()=>{})}catch{}
 export const canSpeak=()=>!!tts
-export function unlock(){if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();out=ctx.createGain();out.gain.value=.5;const c=ctx.createDynamicsCompressor();out.connect(c);c.connect(ctx.destination)}ctx.resume()}
-export const mute=m=>{V.muted=m;if(out)out.gain.setTargetAtTime(m?0:.5,ctx.currentTime,.02);if(m&&tts)tts.stop()}
+// iPhones treat web audio like game sound: muted by the silent switch and dropped after a call or an app switch.
+// Asking for "playback" (and holding a silent sound open, for pages inside other apps) makes Omar count as media, like a video.
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||navigator.platform=='MacIntel'&&navigator.maxTouchPoints>1;let hold=null
+function asMedia(){
+  try{if(navigator.audioSession&&navigator.audioSession.type!='playback')navigator.audioSession.type='playback'}catch{}
+  if(!IOS)return
+  if(!hold){const n=4000,b=new Uint8Array(44+n).fill(128),v=new DataView(b.buffer),t=(o,x)=>[...x].forEach((c,i)=>b[o+i]=c.charCodeAt(0));t(0,'RIFF');v.setUint32(4,36+n,true);t(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);t(36,'data');v.setUint32(40,n,true)
+    let x='';for(const c of b)x+=String.fromCharCode(c);hold=new Audio('data:audio/wav;base64,'+btoa(x));hold.loop=true;hold.setAttribute('playsinline','');try{navigator.mediaSession.metadata=new MediaMetadata({title:'Omar Knows'})}catch{}}
+  if(hold.paused)hold.play().catch(()=>{})
+}
+export function unlock(){
+  if(!V.muted)asMedia()
+  if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();out=ctx.createGain();out.gain.value=V.muted?0:.5;const c=ctx.createDynamicsCompressor();out.connect(c);c.connect(ctx.destination);ctx.onstatechange=()=>V.onstate?.(ctx.state=='running')}
+  if(ctx.state!='running')ctx.resume().catch(()=>{})
+}
+// Any tap brings lost sound back
+const wake=()=>{if(ctx&&(ctx.state!='running'||hold?.paused&&!V.muted))unlock()}
+for(const e of['touchend','pointerup','keydown'])addEventListener(e,wake,{capture:true,passive:true})
+addEventListener('pageshow',wake);document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake();else if(IOS&&ctx){hold?.pause();ctx.suspend().catch(()=>{})}})
+export const mute=m=>{V.muted=m;if(out)out.gain.setTargetAtTime(m?0:.5,ctx.currentTime,.02);if(m&&tts)tts.stop();if(m)hold?.pause()}
 const FORM={a:[780,1250],e:[530,1850],i:[320,2250],o:[500,900],u:[340,820],y:[330,2100]}
 export function plan(text){ // text -> [{t, d, open, f, stress}], seconds
   const ev=[];let t=.04;const W=text.split(/\s+/)
@@ -32,7 +50,7 @@ export function say(text,{shout,onmouth,onword}){
     stopNow=()=>{if(V.mode=='claude'&&tts)tts.stop();end(false)}
     const tick=()=>{if(done)return;raf=requestAnimationFrame(tick);if(t0===null)return;let t=(performance.now()-t0)/1000;if(t<p.dur){onmouth(env(p,t));let w=0;for(const e of p.ev)if(e.t<=t)w=e.w;onword?.(w)}else if(V.mode=='claude'&&tail)onmouth(env(p,t%p.dur));else end(true)}
     if(V.mode=='claude'&&tts&&!V.muted){tail=1;const off=tts.onState?.(s=>{if(s.state=='speaking'&&t0===null)t0=performance.now()});setTimeout(()=>{if(t0===null)t0=performance.now()},1600);tts.speak(text,{voice:'rounded',rate:1.12,language:'en'}).then(()=>{typeof off=='function'&&off();end(true)}).catch(()=>{typeof off=='function'&&off();if(!done){tail=0;if(t0===null)t0=performance.now()}})}
-    else{t0=performance.now();if(ctx&&!V.muted)kill=mumble(p,shout)}
+    else{t0=performance.now();if(running()&&!V.muted)kill=mumble(p,shout)}
     raf=requestAnimationFrame(tick)
   })
 }
@@ -64,10 +82,10 @@ const LOUD=new WeakMap,loud=b=>{if(!LOUD.has(b)){const d=b.getChannelData(0);let
 export async function play(file,{onmouth,ontime}){
   let cut=false;stopNow=()=>{cut=true};const b=await load(at(file));if(!b)return null;if(cut)return false
   return new Promise(res=>{
-    const s=ctx.createBufferSource(),an=ctx.createAnalyser(),g=ctx.createGain(),d=new Float32Array(1024),k=loud(b);g.gain.value=k;an.fftSize=1024;s.buffer=b;s.connect(an);s.connect(g);g.connect(out);s.start();const t0=ctx.currentTime;let raf,done=false,m=0
+    const s=ctx.createBufferSource(),an=ctx.createAnalyser(),g=ctx.createGain(),d=new Float32Array(1024),k=loud(b);g.gain.value=k;an.fftSize=1024;s.buffer=b;s.connect(an);s.connect(g);g.connect(out);s.start();const t0=ctx.currentTime;let raf,done=false,m=0,was=-1,still=0,then=performance.now()
     const end=ok=>{if(done)return;done=true;cancelAnimationFrame(raf);onmouth(0);stopNow=null;if(!ok)g.gain.setTargetAtTime(0,ctx.currentTime,.015);setTimeout(()=>{try{s.stop()}catch{}},80);res(ok)}
     stopNow=()=>end(false);s.onended=()=>end(true)
-    const tick=()=>{if(done)return;raf=requestAnimationFrame(tick);an.getFloatTimeDomainData(d);let e=0;for(const x of d)e+=x*x;const r=Math.min(1,Math.max(0,(Math.sqrt(e/d.length)*k/1.9-.012)*6.2));m+=(r-m)*(r>m?.6:.35);onmouth(m);ontime?.(ctx.currentTime-t0,b.duration)}
+    const tick=n=>{if(done)return;raf=requestAnimationFrame(tick);const dt=Math.min(100,Math.max(0,(n||then)-then));then=n||then;if(ctx.currentTime==was){if((still+=dt)>2500)return end(true)}else{was=ctx.currentTime;still=0}an.getFloatTimeDomainData(d);let e=0;for(const x of d)e+=x*x;const r=Math.min(1,Math.max(0,(Math.sqrt(e/d.length)*k/1.9-.012)*6.2));m+=(r-m)*(r>m?.6:.35);onmouth(m);ontime?.(ctx.currentTime-t0,b.duration)}
     raf=requestAnimationFrame(tick)
   })
 }
