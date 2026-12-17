@@ -17,7 +17,7 @@ SITE = os.environ.get("OMAR_SITE", "https://www.omarknows.live")
 YT = os.environ.get("OMAR_YT", "https://www.googleapis.com/youtube/v3")
 PORT = 8006
 VOICE_VERSION = "v1"  # bump when omar_ref.wav changes, so old recordings are not reused
-VERSION = "2026-12-17 · 1"
+VERSION = "2026-12-17 · 2"
 CHANNEL = "https://www.youtube.com/@watchtpn"  # whose live chat he reads when settings.txt has no link
 CACHE = os.path.join(HERE, "cache"); os.makedirs(CACHE, exist_ok=True)
 KEEP = 4000  # recorded lines kept on disk (a few GB at most); the oldest go first
@@ -80,7 +80,7 @@ def wav(text):
 # ---------------------------------------------------------------- YouTube chat
 inbox, last_by_author, next_id = collections.deque(maxlen=40), {}, [1]
 NO_KEY = f"off: add your YouTube key at http://127.0.0.1:{PORT}/setup"
-chat_state = {"status": NO_KEY, "seen": 0.0}
+chat_state = {"status": NO_KEY, "seen": 0.0, "look": 0.0}
 spent = {"day": "", "units": 0}  # YouTube gives 10,000 free units a day
 wake = threading.Event()
 BAD = re.compile(r"https?:|www\.|\b[\w-]+\.(com|net|org|gg|ly|live|xyz|ru)\b", re.I)
@@ -118,20 +118,25 @@ def video_id(link):
     m = re.search(r"(?:v=|youtu\.be/|/live/|/video/|^)([\w-]{11})(?:$|[?&/#])", link or "")
     return m.group(1) if m else None
 
+reason = [""]
 def live_chat(ids, key):
-    """(video, its chat) for the first of these videos that is live with its chat on, else None."""
+    """(video, its chat) for the first of these videos that is live with its chat on, else None. Leaves what it noticed in `reason`."""
     if not ids:
         return None
-    for v in yt("videos", part="liveStreamingDetails", id=",".join(ids[:50]), key=key).get("items", []):
-        d = v.get("liveStreamingDetails") or {}
+    for v in yt("videos", part="liveStreamingDetails,snippet,status", id=",".join(ids[:50]), key=key).get("items", []):
+        d, now = v.get("liveStreamingDetails") or {}, (v.get("snippet") or {}).get("liveBroadcastContent")
         if d.get("activeLiveChatId") and not d.get("actualEndTime") and (d.get("actualStartTime") or len(ids) == 1):
             return v["id"], d["activeLiveChatId"]
+        if now == "live" or (d.get("actualStartTime") and not d.get("actualEndTime")):
+            reason[0] = "the stream is live, but its chat is off" + (" because it is marked as made for kids" if (v.get("status") or {}).get("madeForKids") else ". Turn chat on in YouTube Studio")
+        elif now == "upcoming" and not reason[0]:
+            reason[0] = "a stream is scheduled but has not started. Click Start Streaming in OBS"
     return None
 
 channels, searched = {}, [0.0]
 def find_live(link, key):
     """The live video on a channel, so a restarted stream needs no new link. A link to one video is tried first."""
-    v = video_id(link)
+    v = video_id(link); reason[0] = ""
     hit = live_chat([v], key) if v else None
     if hit:
         return hit
@@ -179,7 +184,7 @@ def chat_worker():
             chat_state["status"] = NO_KEY; chat = None; rest(15); continue
         if (key, link) != used:
             used, chat = (key, link), None; searched[0] = 0.0
-        if not on_air() and chat_state["status"] not in (NO_KEY, "checking"):  # off the air: spend nothing
+        if not on_air() and chat_state["status"] not in (NO_KEY, "checking") and time.time() > chat_state["look"]:  # off the air: spend nothing
             if chat:
                 chat_state["status"] = "ready: he reads the chat while his show is on"; chat = None
             rest(3); continue
@@ -187,7 +192,7 @@ def chat_worker():
             if not chat:
                 hit = find_live(link, key); page = None
                 if not hit:
-                    chat_state["status"] = "no live video with chat on the channel right now"; rest(120); continue
+                    chat_state["status"] = reason[0] or "no public live stream on the channel right now. If the stream is unlisted, paste its link below"; rest(60); continue
                 chat = hit[1]; print("chat: reading https://www.youtube.com/watch?v=" + hit[0], flush=True)
             d = yt("liveChat/messages", units=5, liveChatId=chat, part="snippet,authorDetails", maxResults=200, key=key, **({"pageToken": page} if page else {}))
             page = d.get("nextPageToken")
@@ -228,17 +233,17 @@ def save_setting(name, value):
 
 SETUP = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Omar: YouTube chat</title>
 <style>body{font:18px/1.5 system-ui;background:#0b2226;color:#f4ecd8;max-width:34rem;margin:8vh auto;padding:0 1.2rem}h1{color:#f7c948;line-height:1.15}input{width:100%;box-sizing:border-box;font:inherit;padding:.7rem;border-radius:.5rem;border:1px solid #5b7a7d;background:#06161a;color:inherit}button{font:inherit;font-weight:700;margin:.9rem 0;padding:.7rem 1.4rem;border:0;border-radius:.5rem;background:#f7c948;color:#14110a;cursor:pointer}#s{font-weight:600;min-height:3em}</style>
-<h1>Let Omar read the YouTube chat</h1><p>Paste your YouTube API key. It is saved only on this PC.</p>
-<form id="f"><label for="k">YouTube API key</label><input id="k" type="password" autocomplete="off" required><button>Save and check</button></form><p id="s" role="status"></p>
-<script>const S=document.getElementById('s'),show=async()=>{try{const j=await(await fetch('/health')).json();S.textContent='Chat: '+j.chat;return j.chat}catch{S.textContent='Omar\\'s server is not answering.'}};show();
-document.getElementById('f').onsubmit=async e=>{e.preventDefault();S.textContent='Checking...';const r=await fetch('/setup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:document.getElementById('k').value.trim()})});if(!r.ok){S.textContent=(await r.json()).error;return}document.getElementById('k').value='';for(let i=0;i<15;i++){await new Promise(r=>setTimeout(r,1000));const c=await show();if(c&&c!='checking')break}}</script></html>"""
+<h1>Let Omar read the YouTube chat</h1><p>Everything here is saved only on this PC.</p>
+<form id="f"><label for="k">YouTube API key</label><input id="k" type="password" autocomplete="off"><label for="l" style="display:block;margin-top:1rem">Stream link, only if the stream is unlisted</label><input id="l" type="text" autocomplete="off" placeholder="https://www.youtube.com/watch?v=..."><button>Save and check</button></form><p id="s" role="status"></p>
+<script>const S=document.getElementById('s'),show=async()=>{try{const j=await(await fetch('/health')).json();S.textContent='Chat: '+j.chat;document.getElementById('k').placeholder=j.key?'saved already':'paste it here';return j.chat}catch{S.textContent='Omar\\'s server is not answering.'}};show();
+document.getElementById('f').onsubmit=async e=>{e.preventDefault();S.textContent='Checking...';const r=await fetch('/setup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:document.getElementById('k').value.trim(),link:document.getElementById('l').value.trim()})});if(!r.ok){S.textContent=(await r.json()).error;return}document.getElementById('k').value='';for(let i=0;i<20;i++){await new Promise(r=>setTimeout(r,1000));const c=await show();if(c&&c!='checking')break}}</script></html>"""
 
 # ---------------------------------------------------------------- web
 app = FastAPI()
 
 @app.get("/health")
 def health():
-    return {"ok": True, "version": VERSION, "voice": model is not None, "voice_error": voice_error, "chat": chat_state["status"], "waiting": len(inbox), "youtube_units_today": spent["units"] if spent["day"] == time.strftime("%Y-%m-%d") else 0}
+    return {"ok": True, "version": VERSION, "voice": model is not None, "voice_error": voice_error, "chat": chat_state["status"], "key": bool(settings().get("YOUTUBE_KEY")), "waiting": len(inbox), "youtube_units_today": spent["units"] if spent["day"] == time.strftime("%Y-%m-%d") else 0}
 
 @app.post("/tts")
 def tts(body: dict):
@@ -266,9 +271,16 @@ def setup_save(body: dict, request: Request):
     if request.headers.get("origin", "").rstrip("/") not in (f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"):
         return JSONResponse({"error": "open this page on the PC itself"}, status_code=403)
     key = str(body.get("key") or "").strip()
-    if not re.fullmatch(r"[\w-]{20,100}", key):
+    link = str(body.get("link") or "").strip(); have = settings().get("YOUTUBE_KEY")
+    if link and not (video_id(link) and "youtu" in link):
+        return JSONResponse({"error": "That isn't a link to a YouTube video. Copy it from the Share button on the stream."}, status_code=400)
+    if (key or not have) and not re.fullmatch(r"[\w-]{20,100}", key):
         return JSONResponse({"error": "That doesn't look like an API key. It should be one long line of letters and numbers."}, status_code=400)
-    save_setting("YOUTUBE_KEY", key); chat_state["status"] = "checking"; wake.set()
+    if key:
+        save_setting("YOUTUBE_KEY", key)
+    if link:
+        save_setting("YOUTUBE_LINK", link)
+    searched[0] = 0.0; chat_state.update(status="checking", look=time.time() + 300); wake.set()  # keep looking for a few minutes, even while his show is off
     return {"ok": True}
 
 files = {}
