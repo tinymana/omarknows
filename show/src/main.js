@@ -75,6 +75,7 @@ async function lesson(){
 }
 // ---- the stream: questions come from YouTube chat through the voice server, and new material keeps the day from repeating ----
 let after=0,working=false,lastRiff=performance.now(),fresh=null
+let active=true;addEventListener('obsSourceActiveChanged',e=>{active=!!e.detail?.active}) // OBS says whether his scene is on the air
 async function chat(){
   if(working||queue.length>3)return;working=true
   try{const r=await fetch('/chat?after='+after);if(r.ok)for(const m of(await r.json()).items){after=m.id;const a=await answer(m.text,C.days[day],true);if(!a)continue;await prepare(a.map(say_));queue.push({q:m.text,name:m.name,ready:a});lastAsk=performance.now();if(!busy)hush();break}}catch{}
@@ -84,7 +85,7 @@ async function interlude(){
   if(!TV||performance.now()-lastRiff<GAP)return;const l=await(fresh||riff(C.days[day]));fresh=null;lastRiff=performance.now();if(!l.length||!await prepare(l.map(say_)))return
   st.S.board=0;for(const x of l)if(!await teach(x))return;await wait(600)
 }
-if(TV)setInterval(()=>{if(!started)return;chat();if(!fresh&&performance.now()-lastRiff>GAP*.8)fresh=riff(C.days[day]).then(async l=>{await prepare(l.map(say_));return l}).catch(()=>[])},3000)
+if(TV)setInterval(()=>{if(!started||!active)return;chat();if(!fresh&&performance.now()-lastRiff>GAP*.8)fresh=riff(C.days[day]).then(async l=>{await prepare(l.map(say_));return l}).catch(()=>[])},3000)
 async function run(){for(;;){await lesson();await interlude();if(jump!==null){day=jump;jump=null}else day=(day+1)%C.days.length}}
 function start(){if(started||!st)return;started=true;unlock();$('start').hidden=true;$('live').hidden=false;lastAsk=performance.now()-40000;document.body.classList.add('on');(queue.length||jump!==null?Promise.resolve():intro()).then(run).catch(e=>{console.error(e);if(TV)setTimeout(()=>location.reload(),8000)})}
 $('start').onclick=start

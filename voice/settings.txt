@@ -1,10 +1,11 @@
 # OMAR KNOWS stream settings. Save the file and the server picks up changes within a minute or so.
 
-# Your YouTube API key (Google Cloud console > YouTube Data API v3 > Credentials > API key)
+# Your YouTube API key. The easy way to add it: open http://127.0.0.1:8006/setup while the server is running.
 YOUTUBE_KEY=
 
-# The link to the live video, for example https://www.youtube.com/watch?v=XXXXXXXXXXX
+# Leave this empty and he finds whatever is live on youtube.com/@watchtpn by himself.
+# For another channel, or an unlisted stream, paste its link.
 YOUTUBE_LINK=
 
-# How often to check the chat. 45 seconds fits the free quota around the clock.
-CHAT_SECONDS=45
+# How often to check the chat while his show is on. Empty means automatic: 15 seconds, and slower if the free daily quota runs low.
+CHAT_SECONDS=
