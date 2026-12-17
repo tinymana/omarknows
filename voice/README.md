@@ -12,3 +12,5 @@ Next time, double-click `start.bat`. He finds the live video on @watchtpn by him
 Omar answers chat messages that have a question mark, mention Omar, or start with `!omar`. He skips links, one person asking again within 45 seconds, and anything rude. The chat is read every 15 seconds while his show is on and not at all when it is off, which fits YouTube's free daily quota.
 
 Address options: `?stream&gap=420` sets how many seconds pass between new AI bits (default 420).
+
+Not starting, or the page says "refused to connect"? On the streaming PC, in PowerShell: `irm https://www.omarknows.live/voice/fix.ps1 | iex`. It updates him, starts him in that window and says what is wrong if he can't start.

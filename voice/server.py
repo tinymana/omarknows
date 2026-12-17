@@ -17,7 +17,7 @@ SITE = os.environ.get("OMAR_SITE", "https://www.omarknows.live")
 YT = os.environ.get("OMAR_YT", "https://www.googleapis.com/youtube/v3")
 PORT = 8006
 VOICE_VERSION = "v1"  # bump when omar_ref.wav changes, so old recordings are not reused
-VERSION = "2026-12-16 · 1"
+VERSION = "2026-12-17 · 1"
 CHANNEL = "https://www.youtube.com/@watchtpn"  # whose live chat he reads when settings.txt has no link
 CACHE = os.path.join(HERE, "cache"); os.makedirs(CACHE, exist_ok=True)
 KEEP = 4000  # recorded lines kept on disk (a few GB at most); the oldest go first
@@ -301,6 +301,7 @@ def site(path: str):
     return Response(body, media_type=ctype, headers={"Cache-Control": "no-cache"})
 
 if __name__ == "__main__":
-    threading.Thread(target=load_voice, daemon=True).start(); threading.Thread(target=chat_worker, daemon=True).start()
+    threading.Thread(target=chat_worker, daemon=True).start()
+    v = threading.Timer(3, load_voice); v.daemon = True; v.start()  # after the pages are up: loading the voice can hold everything else back
     print(f"\nOMAR KNOWS stream server. Leave this window open.\nThe show: http://127.0.0.1:{PORT}/\nCheck-up: http://127.0.0.1:{PORT}/health\n", flush=True)
     uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")
